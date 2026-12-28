@@ -21,7 +21,8 @@ use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 use windows::Win32::System::Variant::VARIANT;
 use windows::core::{BSTR, Error, HSTRING, PCWSTR, PWSTR, Result, w};
 
-use crate::{log_info, log_warn};
+use crate::i18n::tr;
+use crate::{log_info, log_warn, trf};
 
 const RUN_KEY: PCWSTR = w!(r"Software\Microsoft\Windows\CurrentVersion\Run");
 const RUN_VALUE: PCWSTR = w!("Leveler");
@@ -35,8 +36,8 @@ pub enum Method {
 impl Method {
     pub fn title(self) -> &'static str {
         match self {
-            Self::TaskScheduler => "Планировщик заданий",
-            Self::RunKey => r"реестр HKCU\...\Run",
+            Self::TaskScheduler => tr("Планировщик заданий", "Task Scheduler", "Planificatorul de activități"),
+            Self::RunKey => tr(r"реестр HKCU\...\Run", r"registry HKCU\...\Run", r"registrul HKCU\...\Run"),
         }
     }
 }
@@ -96,10 +97,11 @@ fn xml_unescape(s: &str) -> String {
 
 fn task_xml(exe: &str, sid: &str) -> String {
     let exe = xml_escape(exe);
+    let description = tr("Leveler: выравнивание громкости при входе в систему", "Leveler: loudness leveling at sign-in", "Leveler: egalizarea volumului la conectare");
     format!(
         r#"<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
-  <RegistrationInfo><Description>Leveler: выравнивание громкости при входе в систему</Description></RegistrationInfo>
+  <RegistrationInfo><Description>{description}</Description></RegistrationInfo>
   <Triggers><LogonTrigger><Enabled>true</Enabled><UserId>{sid}</UserId></LogonTrigger></Triggers>
   <Principals><Principal id="Author"><UserId>{sid}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>
   <Settings>
@@ -209,7 +211,7 @@ pub fn status() -> Option<(Method, PathBuf)> {
     match task_command() {
         Ok(Some(path)) => return Some((Method::TaskScheduler, path)),
         Ok(None) => {}
-        Err(e) => log_warn!("планировщик недоступен: {e}"),
+        Err(e) => log_warn!("{}", trf!("планировщик недоступен: {e}", "Task Scheduler unavailable: {e}", "Planificatorul de activități este indisponibil: {e}")),
     }
     run_command().map(|p| (Method::RunKey, p))
 }
@@ -224,24 +226,24 @@ pub fn install() -> std::result::Result<Method, String> {
             Method::TaskScheduler
         }
         Err(task) => {
-            log_warn!("планировщик отказал ({task}), использую реестр");
-            run_install(&exe).map_err(|run| format!("планировщик: {task}; реестр: {run}"))?;
+            log_warn!("{}", trf!("планировщик отказал ({task}), использую реестр", "Task Scheduler refused ({task}), using the registry", "Planificatorul a refuzat ({task}), folosesc registrul"));
+            run_install(&exe).map_err(|run| trf!("планировщик: {task}; реестр: {run}", "Task Scheduler: {task}; registry: {run}", "planificator: {task}; registru: {run}"))?;
             Method::RunKey
         }
     };
-    log_info!("автозапуск включён: {}", method.title());
+    log_info!("{}", trf!("автозапуск включён: {}", "autostart enabled: {}", "pornire automată activată: {}", method.title()));
     Ok(method)
 }
 
 /// Убирает оба способа, даже если один из них сломан.
 pub fn uninstall() -> std::result::Result<(), String> {
     let _com = Com::init().map_err(|e| e.to_string())?;
-    let errors: Vec<_> = [("планировщик", task_remove()), ("реестр", run_remove())]
+    let errors: Vec<_> = [(Method::TaskScheduler, task_remove()), (Method::RunKey, run_remove())]
         .into_iter()
-        .filter_map(|(name, r)| r.err().map(|e| format!("{name}: {e}")))
+        .filter_map(|(method, r)| r.err().map(|e| format!("{}: {e}", method.title())))
         .collect();
     if errors.is_empty() {
-        log_info!("автозапуск выключен");
+        log_info!("{}", tr("автозапуск выключен", "autostart disabled", "pornire automată dezactivată"));
         Ok(())
     } else {
         Err(errors.join("; "))
@@ -255,9 +257,9 @@ pub fn repair() {
         && path != exe
         && !path.exists()
     {
-        log_info!("автозапуск указывал на {}, обновляю", path.display());
+        log_info!("{}", trf!("автозапуск указывал на {}, обновляю", "autostart pointed to {}, updating", "pornirea automată indica {}, actualizez", path.display()));
         if let Err(e) = install() {
-            log_warn!("автозапуск не обновлён: {e}");
+            log_warn!("{}", trf!("автозапуск не обновлён: {e}", "autostart not updated: {e}", "pornirea automată nu a fost actualizată: {e}"));
         }
     }
 }

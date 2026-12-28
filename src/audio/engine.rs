@@ -11,6 +11,8 @@ use super::device::{DeviceBackend, default_device, device_name};
 use super::recovery::Recovery;
 use super::Telemetry;
 use crate::app::{Live, Shared, State};
+use crate::i18n::tr;
+use crate::trf;
 use crate::config::{Config, Mode, Profile};
 use crate::{log_info, log_warn};
 
@@ -41,7 +43,7 @@ impl Backend {
                 Kind::Apps(apps)
             }
         };
-        log_info!("устройство: {device_name}, режим {:?}", config.mode);
+        log_info!("{}", trf!("устройство: {device_name}, режим {:?}", "device: {device_name}, mode {:?}", "dispozitiv: {device_name}, mod {:?}", config.mode));
         Ok(Self { kind, device_id, device_name })
     }
 
@@ -168,7 +170,7 @@ fn drive(shared: &Shared, recovery: &mut Recovery) {
                 // Только что открылись или сменилось устройство.
                 let changed = backend.as_ref().is_some_and(|b| default_device().is_ok_and(|d| d.1 != b.device_id));
                 if changed {
-                    log_info!("устройство по умолчанию сменилось");
+                    log_info!("{}", tr("устройство по умолчанию сменилось", "default device changed", "dispozitivul implicit s-a schimbat"));
                     if let Some(b) = backend.take() {
                         b.close(recovery);
                     }
@@ -181,7 +183,7 @@ fn drive(shared: &Shared, recovery: &mut Recovery) {
                 let state = if e.code() == ERROR_NOT_FOUND.to_hresult() { State::NoDevice } else { State::Error };
                 let text = format!("{} ({:#010x})", e.message(), e.code().0);
                 if text != last_error {
-                    log_warn!("аудио недоступно: {text}");
+                    log_warn!("{}", trf!("аудио недоступно: {text}", "audio unavailable: {text}", "audio indisponibil: {text}"));
                     last_error.clone_from(&text);
                 }
                 shared.set_live(Live { state, error: Some(text), ..Live::default() });

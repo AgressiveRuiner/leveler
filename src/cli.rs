@@ -9,7 +9,14 @@ use windows::Win32::System::Console::{
 };
 use windows::core::w;
 
-pub const HELP: &str = "\
+use crate::i18n::tr;
+use crate::trf;
+
+pub fn help() -> &'static str {
+    tr(HELP_RU, HELP_EN, HELP_RO)
+}
+
+const HELP_RU: &str = "\
 Leveler: автоматическое выравнивание громкости
 
   leveler                        открыть окно (или показать уже запущенное)
@@ -27,6 +34,44 @@ Leveler: автоматическое выравнивание громкост�
   leveler --uninstall            завершить и убрать автозапуск и моды WinRust
 
 Коды возврата: 0 успех, 1 ошибка, 2 неверные аргументы.";
+
+const HELP_EN: &str = "\
+Leveler: automatic loudness leveling
+
+  leveler                        open the window (or show the running copy)
+  leveler --minimized            start in the tray
+  leveler --toggle               on/off; starts Leveler turned on if it is not running
+  leveler --enable | --disable   turn on or off
+  leveler --profile <name>       choose a profile
+  leveler --status-json          status as one line of JSON
+  leveler --quit                 quit and restore the original volume
+
+  leveler --install-autostart    enable autostart
+  leveler --uninstall-autostart  disable autostart
+  leveler --install-winrust      add the widget and commands to WinRust
+  leveler --uninstall-winrust    remove them
+  leveler --uninstall            quit, remove autostart and the WinRust mods
+
+Exit codes: 0 success, 1 error, 2 invalid arguments.";
+
+const HELP_RO: &str = "\
+Leveler: egalizarea automată a volumului
+
+  leveler                        deschide fereastra (sau arată copia pornită)
+  leveler --minimized            pornește în zona de notificare
+  leveler --toggle               pornit/oprit; dacă nu rulează, îl lansează pornit
+  leveler --enable | --disable   pornește sau oprește
+  leveler --profile <nume>       alege un profil
+  leveler --status-json          starea pe un rând JSON
+  leveler --quit                 închide și readuce volumul inițial
+
+  leveler --install-autostart    activează pornirea automată
+  leveler --uninstall-autostart  dezactivează pornirea automată
+  leveler --install-winrust      adaugă widgetul și comenzile în WinRust
+  leveler --uninstall-winrust    le elimină
+  leveler --uninstall            închide, elimină pornirea automată și modurile WinRust
+
+Coduri de ieșire: 0 succes, 1 eroare, 2 argumente greșite.";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Action {
@@ -55,7 +100,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Action, String> {
             None => (arg.clone(), None),
         };
         if inline.is_some() && name != "--profile" {
-            return Err(format!("неизвестный аргумент: {arg}"));
+            return Err(trf!("неизвестный аргумент: {arg}", "unknown argument: {arg}", "argument necunoscut: {arg}"));
         }
         let next = match name.as_str() {
             "--minimized" => {
@@ -64,7 +109,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Action, String> {
             }
             "--profile" => {
                 let value = inline.or_else(|| args.next()).filter(|v| !v.is_empty() && !v.starts_with("--"));
-                profile = Some(value.ok_or("после --profile нужно имя профиля")?);
+                profile = Some(value.ok_or_else(|| tr("после --profile нужно имя профиля", "--profile needs a profile name", "--profile are nevoie de numele profilului"))?);
                 continue;
             }
             "--toggle" => Action::Toggle,
@@ -79,14 +124,14 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Action, String> {
             "--uninstall" => Action::Uninstall,
             "--help" | "-h" | "/?" => Action::Help,
             "--version" | "-V" => Action::Version,
-            _ => return Err(format!("неизвестный аргумент: {arg}")),
+            _ => return Err(trf!("неизвестный аргумент: {arg}", "unknown argument: {arg}", "argument necunoscut: {arg}")),
         };
         if action.replace(next).is_some() {
-            return Err("можно указать только одно действие".into());
+            return Err(tr("можно указать только одно действие", "only one action is allowed", "este permisă o singură acțiune").into());
         }
     }
     match (action, profile, minimized) {
-        (Some(_), Some(_), _) => Err("--profile нельзя сочетать с другим действием".into()),
+        (Some(_), Some(_), _) => Err(tr("--profile нельзя сочетать с другим действием", "--profile cannot be combined with another action", "--profile nu poate fi combinat cu altă acțiune").into()),
         (Some(action), None, _) => Ok(action),
         (None, Some(profile), false) => Ok(Action::SetProfile(profile)),
         (None, profile, minimized) => Ok(Action::Run { minimized, profile }),

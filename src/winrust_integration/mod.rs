@@ -20,6 +20,8 @@ use windows::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToFileTime};
 
 use crate::app::{State, Status};
 use crate::config::{Config, write_atomic};
+use crate::i18n::{profile_title, tr};
+use crate::trf;
 
 const WIDGET: &str = "leveler.rhai";
 const COMMANDS: &str = "leveler-commands.txt";
@@ -75,7 +77,7 @@ impl WinRust {
             if path.exists() && !is_ours(&path) {
                 return Err(io::Error::new(
                     io::ErrorKind::AlreadyExists,
-                    format!("{} создан не нами, не перезаписываю", path.display()),
+                    trf!("{} создан не нами, не перезаписываю", "{} was not created by Leveler, not overwriting", "{} nu a fost creat de Leveler, nu îl suprascriu", path.display()),
                 ));
             }
         }
@@ -115,12 +117,14 @@ fn is_ours(path: &Path) -> bool {
 
 fn commands(config: &Config, exe: &Path) -> String {
     let exe = exe.display();
+    let toggle = tr("Вкл / Выкл", "On / Off", "Pornit / Oprit");
+    let settings = tr("Настройки", "Settings", "Setări");
     let mut out = format!(
-        "# name: Leveler\n# author: leveler\n# description: loudness leveler commands\n# {MARK}\ncommand Leveler: On / Off = \"{exe}\" --toggle\ncommand Leveler: Settings = \"{exe}\"\n"
+        "# name: Leveler\n# author: leveler\n# description: loudness leveler commands\n# {MARK}\ncommand Leveler: {toggle} = \"{exe}\" --toggle\ncommand Leveler: {settings} = \"{exe}\"\n"
     );
     for (id, profile) in &config.profiles {
         // `=` и перевод строки сломали бы разбор строки мода.
-        let title: String = profile.title.chars().filter(|c| !c.is_control() && *c != '=').collect();
+        let title: String = profile_title(&profile.title).chars().filter(|c| !c.is_control() && *c != '=').collect();
         if id.chars().all(|c| c.is_alphanumeric() || c == '-' || c == '_') {
             out += &format!("command Leveler: {title} = \"{exe}\" --profile {id}\n");
         }
@@ -135,12 +139,12 @@ fn commands(config: &Config, exe: &Path) -> String {
 /// Текст виджета; WinRust показывает не больше 40 знаков.
 fn widget_text(s: &Status) -> String {
     let text = match s.state {
-        State::Disabled => "🔈 off".to_owned(),
-        State::NoDevice | State::Error => "🔇 no audio".to_owned(),
+        State::Disabled => tr("🔈 выкл", "🔈 off", "🔈 oprit").to_owned(),
+        State::NoDevice | State::Error => tr("🔇 нет звука", "🔇 no audio", "🔇 fără sunet").to_owned(),
         State::Idle | State::Active => {
             let title: String = s.profile_title.chars().filter(|c| !c.is_control()).collect();
             // Целые дБ: иначе файл переписывался бы при каждом колебании.
-            format!("🔊 {title} {:+.0} dB", s.gain_db.round() + 0.0)
+            trf!("🔊 {title} {:+.0} дБ", "🔊 {title} {:+.0} dB", "🔊 {title} {:+.0} dB", s.gain_db.round() + 0.0)
         }
     };
     text.chars().take(40).collect()

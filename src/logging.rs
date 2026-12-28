@@ -8,6 +8,7 @@ use std::sync::Mutex;
 use windows::Win32::System::SystemInformation::GetLocalTime;
 
 use crate::config::LogLevel;
+use crate::trf;
 
 const MAX_BYTES: u64 = 512 * 1024;
 const KEEP: u32 = 2;
@@ -56,7 +57,7 @@ fn rotate(path: &Path) {
 
 pub fn init(dir: &Path, level: LogLevel) {
     *LOGGER.lock().unwrap() = Some(Logger::open(dir.join("leveler.log"), level));
-    std::panic::set_hook(Box::new(|info| write(LogLevel::Error, &format!("паника: {info}"))));
+    std::panic::set_hook(Box::new(|info| write(LogLevel::Error, &trf!("паника: {info}", "panic: {info}", "panică: {info}"))));
 }
 
 pub fn set_level(level: LogLevel) {

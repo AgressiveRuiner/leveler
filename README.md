@@ -1,5 +1,7 @@
 # Leveler
 
+**Русский** · [English](README.en.md) · [Română](README.ro.md)
+
 Держит ровную громкость Windows 10/11. Один exe на Rust, без драйвера, прав администратора и сторонних рантаймов. Работает сам по себе и с [WinRust](https://github.com/HuhDept/WinRust).
 
 ## Как это работает
@@ -13,23 +15,28 @@ Leveler слушает вывод через WASAPI loopback, считает LUF
 
 | Профиль | Цель | Потолок | Характер |
 |---|---|---|---|
-| Voice/Streams | −18 LUFS | −3 дБ | речь, стримы |
-| Movies | −23 LUFS | −6 дБ | медленный, бережёт динамику |
-| Late Night | −30 LUFS | −14 дБ | тихо, резкие звуки прижаты |
-| Low Latency | −18 LUFS | −3 дБ | самая быстрая реакция |
+| Голос/стримы (Voice/Streams) | −18 LUFS | −3 дБ | речь, стримы |
+| Фильмы (Movies) | −23 LUFS | −6 дБ | медленный, бережёт динамику |
+| Ночь (Late Night) | −30 LUFS | −14 дБ | тихо, резкие звуки прижаты |
+| Быстрый отклик (Low Latency) | −18 LUFS | −3 дБ | самая быстрая реакция |
 
 Все параметры: [leveler.example.toml](leveler.example.toml). Правки файла подхватываются за секунду.
+
+## Язык
+
+Интерфейс есть на русском, английском и румынском. По умолчанию Leveler берёт язык Windows, а если это не русский и не румынский, английский. Выбрать другой можно в меню трея, раздел «Язык», или строкой `language = "ru"` в `leveler.toml`. Названия команд в поиске WinRust сменятся после повторного `--install-winrust`.
 
 ## Структура
 
 ```
 leveler/
 ├─ Cargo.toml, build.rs, app.manifest
-├─ leveler.example.toml
+├─ leveler.example.toml         ещё .en.toml и .ro.toml
 ├─ examples/                    probe: проверка звука, mock_panel: макет панели WinRust
 └─ src/
    ├─ main.rs                   запуск, одна копия, завершение
    ├─ app.rs                    общее состояние, статус JSON
+   ├─ i18n.rs                   язык интерфейса
    ├─ cli.rs, ipc.rs, logging.rs
    ├─ audio/
    │  ├─ loudness.rs            LUFS

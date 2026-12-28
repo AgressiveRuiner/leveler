@@ -6,6 +6,9 @@ use std::{fs, io};
 
 use serde::{Deserialize, Serialize};
 
+use crate::i18n::{Language, profile_title};
+use crate::trf;
+
 pub const FILE_NAME: &str = "leveler.toml";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -149,6 +152,7 @@ pub struct Config {
     pub profile: String,
     pub mode: Mode,
     pub log_level: LogLevel,
+    pub language: Language,
     pub apps: Apps,
     pub winrust: WinRust,
     pub profiles: BTreeMap<String, Profile>,
@@ -206,6 +210,7 @@ impl Default for Config {
             profile: "voice".into(),
             mode: Mode::default(),
             log_level: LogLevel::default(),
+            language: Language::default(),
             apps: Apps::default(),
             winrust: WinRust::default(),
             profiles: profiles.into_iter().map(|(k, v)| (k.to_owned(), v)).collect(),
@@ -254,7 +259,7 @@ impl Config {
         }
         self.profiles
             .iter()
-            .find(|(id, p)| normalize(id) == wanted || normalize(&p.title) == wanted)
+            .find(|(id, p)| [id, p.title.as_str(), profile_title(&p.title)].iter().any(|n| normalize(n) == wanted))
             .map(|(id, _)| id.clone())
     }
 
@@ -274,12 +279,12 @@ impl Config {
                     // Следующее сохранение затёрло бы правки пользователя.
                     let backup = path.with_extension("toml.bad");
                     let copied = fs::copy(path, &backup).is_ok();
-                    let note = if copied { format!(", копия: {}", backup.display()) } else { String::new() };
-                    (Self::default(), Some(format!("ошибка в {}: {error}{note}", path.display())))
+                    let note = if copied { trf!(", копия: {}", ", copy: {}", ", copie: {}", backup.display()) } else { String::new() };
+                    (Self::default(), Some(trf!("ошибка в {}: {error}{note}", "error in {}: {error}{note}", "eroare în {}: {error}{note}", path.display())))
                 }
             },
             Err(e) if e.kind() == io::ErrorKind::NotFound => (Self::default(), None),
-            Err(e) => (Self::default(), Some(format!("не читается {}: {e}", path.display()))),
+            Err(e) => (Self::default(), Some(trf!("не читается {}: {e}", "cannot read {}: {e}", "nu se poate citi {}: {e}", path.display()))),
         }
     }
 
@@ -345,6 +350,20 @@ mod tests {
     fn round_trip() {
         let c = Config::default();
         assert_eq!(Config::parse(&toml::to_string_pretty(&c).unwrap()).unwrap(), c);
+    }
+
+    #[test]
+    fn language_is_optional_and_checked() {
+        assert_eq!(Config::parse("enabled = true").unwrap().language, Language::Auto);
+        assert_eq!(Config::parse("language = 'ro'").unwrap().language, Language::Ro);
+        assert!(Config::parse("language = 'de'").is_err());
+    }
+
+    #[test]
+    fn examples_are_valid_and_equal() {
+        let ru = Config::parse(include_str!("../../leveler.example.toml")).unwrap();
+        assert_eq!(Config::parse(include_str!("../../leveler.example.en.toml")).unwrap(), ru);
+        assert_eq!(Config::parse(include_str!("../../leveler.example.ro.toml")).unwrap(), ru);
     }
 
     #[test]

@@ -1,0 +1,33 @@
+# Copy next to leveler.exe as leveler.toml (portable mode)
+# or to %APPDATA%\Leveler\leveler.toml. List only what you change.
+enabled = true
+profile = "voice"        # voice | movies | late-night | low-latency | your own
+mode = "device"          # device: whole device, LUFS | apps: each app, peaks
+log_level = "info"       # error | warn | info | debug
+language = "auto"        # auto: same as Windows | ru | en | ro
+
+[apps]                   # only used with mode = "apps"
+filter = "blacklist"     # off | blacklist | whitelist
+list = ["discord.exe", "game.exe"]
+
+[winrust]
+hotkey = "Win+Shift+L"   # "" turns it off
+tile = true              # tile in an empty cell of quick settings
+
+[profiles.movies]        # change to a built-in profile
+target_lufs = -24.0
+
+[profiles.podcast]       # your own profile
+title = "Podcast"
+target_lufs = -17.0      # loudness to aim for
+gate_lufs = -48.0        # quieter than this, the gain is frozen
+attack_ms = 80.0         # how fast it turns down
+release_ms = 2000.0      # how fast it turns up
+ceiling_db = -3.0        # peak ceiling, reacts with a delay
+max_boost_db = 9.0
+max_cut_db = 20.0
+deadband_db = 1.5        # smaller deviations are left alone
+max_rise_db_s = 6.0
+max_fall_db_s = 60.0
+window_ms = 2500.0       # longer: calmer, shorter: faster
+tick_ms = 20

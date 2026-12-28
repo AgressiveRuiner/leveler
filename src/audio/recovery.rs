@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 
 use super::volume;
+use crate::trf;
 use crate::config::write_atomic;
 use crate::log_warn;
 
@@ -75,7 +76,7 @@ impl Recovery {
             serde_json::to_vec(&self.saved).map_err(Into::into).and_then(|b| write_atomic(&self.path, &b))
         };
         if let Err(e) = result {
-            log_warn!("журнал громкости не записан: {e}");
+            log_warn!("{}", trf!("журнал громкости не записан: {e}", "volume journal not written: {e}", "jurnalul de volum nu a fost scris: {e}"));
         }
     }
 }

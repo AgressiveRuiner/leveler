@@ -4,6 +4,7 @@ enabled = true
 profile = "voice"        # voice | movies | late-night | low-latency | свой
 mode = "device"          # device: устройство, LUFS | apps: каждое приложение, пики
 log_level = "info"       # error | warn | info | debug
+language = "auto"        # auto: как в Windows | ru | en | ro
 
 [apps]                   # действует только при mode = "apps"
 filter = "blacklist"     # off | blacklist | whitelist

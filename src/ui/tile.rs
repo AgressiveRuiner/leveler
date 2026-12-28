@@ -25,6 +25,8 @@ use windows::core::{Result, w};
 use super::canvas::{self, TILE_GAP, TILE_H, TILE_W, Tile, glyph, more_rect, scale};
 use super::theme::Theme;
 use crate::app::{Shared, State};
+use crate::i18n::tr;
+use crate::trf;
 use crate::config::write_atomic;
 use crate::log_info;
 
@@ -352,8 +354,8 @@ impl Overlay {
         if first || found != self.slot {
             let (w, h, dpi) = self.size;
             match found {
-                Some(slot) => log_info!("плитка WinRust: ячейка {}, панель {w}x{h}, {dpi} DPI", slot + 1),
-                None => log_info!("плитка WinRust: пустой ячейки нет, панель {w}x{h}, {dpi} DPI, прозрачность {alpha}"),
+                Some(slot) => log_info!("{}", trf!("плитка WinRust: ячейка {}, панель {w}x{h}, {dpi} DPI", "WinRust tile: cell {}, panel {w}x{h}, {dpi} DPI", "dala WinRust: celula {}, panou {w}x{h}, {dpi} DPI", slot + 1)),
+                None => log_info!("{}", trf!("плитка WinRust: пустой ячейки нет, панель {w}x{h}, {dpi} DPI, прозрачность {alpha}", "WinRust tile: no empty cell, panel {w}x{h}, {dpi} DPI, opacity {alpha}", "dala WinRust: nicio celulă liberă, panou {w}x{h}, {dpi} DPI, opacitate {alpha}")),
             }
         }
         self.slot = found;
@@ -370,7 +372,7 @@ impl Overlay {
                 None => std::fs::remove_file(&path),
             };
             if let Err(e) = saved {
-                log_info!("место плитки не сохранено: {e}");
+                log_info!("{}", trf!("место плитки не сохранено: {e}", "tile position not saved: {e}", "poziția dalei nu a fost salvată: {e}"));
             }
         }
     }
@@ -396,8 +398,8 @@ impl Overlay {
     fn face(&self) -> (bool, String) {
         let s = self.shared.status();
         let state = match s.state {
-            State::Disabled => "Выкл.".to_owned(),
-            State::NoDevice | State::Error => "Нет звука".to_owned(),
+            State::Disabled => super::view::on_off(false).to_owned(),
+            State::NoDevice | State::Error => tr("Нет звука", "No audio", "Fără sunet").to_owned(),
             _ => s.profile_title,
         };
         (s.enabled, state)

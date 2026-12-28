@@ -8,7 +8,8 @@ use std::time::{Duration, Instant};
 use leveler::app::{Live, Shared, Status};
 use leveler::cli::{self, Action};
 use leveler::config::{Config, FILE_NAME, data_dir};
-use leveler::{audio, autostart, ipc, log_info, log_warn, logging, ui};
+use leveler::i18n::{self, tr};
+use leveler::{audio, autostart, ipc, log_info, log_warn, logging, trf, ui};
 use windows::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE};
 use windows::Win32::System::Threading::CreateMutexW;
 use windows::Win32::UI::WindowsAndMessaging::{ASFW_ANY, AllowSetForegroundWindow, MB_ICONERROR, MB_OK, MessageBoxW};
@@ -17,12 +18,13 @@ use windows::core::{HSTRING, w};
 type Outcome = Result<(), String>;
 
 fn main() -> ExitCode {
+    i18n::set(load_config().0.language);
     let action = match cli::parse(std::env::args().skip(1)) {
         Ok(Action::Run { minimized, profile }) => return finish(run(minimized, profile, false), true),
         Ok(action) => action,
         Err(e) => {
             cli::attach_console();
-            eprintln!("{e}\n\n{}", cli::HELP);
+            eprintln!("{e}\n\n{}", cli::help());
             return ExitCode::from(2);
         }
     };
@@ -44,11 +46,11 @@ fn finish(outcome: Outcome, gui: bool) -> ExitCode {
 fn ask(command: &str) -> Result<Option<String>, String> {
     // Копия, которая только стартует, может ещё не открыть канал.
     let wait = if Instance::exists() { Duration::from_secs(3) } else { Duration::ZERO };
-    let reply = ipc::send(&ipc::pipe_name(), command, wait).map_err(|e| format!("нет связи с Leveler: {e}"))?;
+    let reply = ipc::send(&ipc::pipe_name(), command, wait).map_err(|e| trf!("нет связи с Leveler: {e}", "cannot reach Leveler: {e}", "nu se poate comunica cu Leveler: {e}"))?;
     if let Some(text) = &reply {
-        let value: serde_json::Value = serde_json::from_str(text).map_err(|e| format!("непонятный ответ: {e}"))?;
+        let value: serde_json::Value = serde_json::from_str(text).map_err(|e| trf!("непонятный ответ: {e}", "unexpected reply: {e}", "răspuns neînțeles: {e}"))?;
         if value.get("schema").is_none() {
-            return Err(value["error"].as_str().unwrap_or("ошибка").to_owned());
+            return Err(value["error"].as_str().unwrap_or(tr("ошибка", "error", "eroare")).to_owned());
         }
     }
     Ok(reply)
@@ -61,7 +63,7 @@ fn load_config() -> (Config, std::path::PathBuf) {
 
 fn perform(action: Action) -> Outcome {
     match action {
-        Action::Help => println!("{}", cli::HELP),
+        Action::Help => println!("{}", cli::help()),
         Action::Version => println!("leveler {}", env!("CARGO_PKG_VERSION")),
         Action::StatusJson => {
             let offline = || Status::new(&load_config().0, Live::default(), false).json();
@@ -83,16 +85,16 @@ fn perform(action: Action) -> Outcome {
         Action::SetProfile(name) => {
             if ask(&format!("profile {name}"))?.is_none() {
                 edit_config(|c| {
-                    c.profile = c.find_profile(&name).ok_or_else(|| format!("нет профиля «{name}»"))?;
+                    c.profile = c.find_profile(&name).ok_or_else(|| trf!("нет профиля «{name}»", "no profile \"{name}\"", "nu există profilul „{name}”"))?;
                     Ok(())
                 })?;
             }
         }
         Action::Quit => quit()?,
-        Action::Autostart(true) => println!("Автозапуск включён: {}", autostart::install()?.title()),
+        Action::Autostart(true) => println!("{}", trf!("Автозапуск включён: {}", "Autostart enabled: {}", "Pornirea automată este activată: {}", autostart::install()?.title())),
         Action::Autostart(false) => {
             autostart::uninstall()?;
-            println!("Автозапуск выключен");
+            println!("{}", tr("Автозапуск выключен", "Autostart disabled", "Pornirea automată este dezactivată"));
         }
         Action::WinRust(on) => winrust(on)?,
         Action::Uninstall => uninstall()?,
@@ -104,7 +106,7 @@ fn perform(action: Action) -> Outcome {
 fn edit_config(change: impl FnOnce(&mut Config) -> Outcome) -> Outcome {
     let (mut config, path) = load_config();
     change(&mut config)?;
-    config.save(&path).map_err(|e| format!("настройки не сохранены: {e}"))
+    config.save(&path).map_err(|e| trf!("настройки не сохранены: {e}", "settings not saved: {e}", "setările nu au fost salvate: {e}"))
 }
 
 /// Ждёт, пока копия вернёт громкость и закроется.
@@ -115,7 +117,7 @@ fn quit() -> Outcome {
     let deadline = Instant::now() + Duration::from_secs(8);
     while Instance::exists() {
         if Instant::now() > deadline {
-            return Err("Leveler не завершился за 8 секунд".into());
+            return Err(tr("Leveler не завершился за 8 секунд", "Leveler did not quit within 8 seconds", "Leveler nu s-a închis în 8 secunde").into());
         }
         thread::sleep(Duration::from_millis(50));
     }
@@ -127,7 +129,7 @@ fn uninstall() -> Outcome {
     let steps = [quit(), autostart::uninstall(), winrust_remove()];
     let errors: Vec<_> = steps.into_iter().filter_map(Result::err).collect();
     if errors.is_empty() {
-        println!("Готово. Настройки и логи остались в {}", data_dir().display());
+        println!("{}", trf!("Готово. Настройки и логи остались в {}", "Done. Settings and logs remain in {}", "Gata. Setările și jurnalele au rămas în {}", data_dir().display()));
         Ok(())
     } else {
         Err(errors.join("\n"))
@@ -150,20 +152,20 @@ fn winrust(on: bool) -> Outcome {
     use leveler::winrust_integration::WinRust;
     if !on {
         winrust_remove()?;
-        println!("Виджет и команды WinRust убраны");
+        println!("{}", tr("Виджет и команды WinRust убраны", "WinRust widget and commands removed", "Widgetul și comenzile WinRust au fost eliminate"));
         return Ok(());
     }
-    let target = WinRust::find().ok_or("WinRust не найден в %APPDATA%\\WinRust")?;
+    let target = WinRust::find().ok_or_else(|| tr("WinRust не найден в %APPDATA%\\WinRust", "WinRust not found in %APPDATA%\\WinRust", "WinRust nu a fost găsit în %APPDATA%\\WinRust"))?;
     std::env::current_exe()
         .and_then(|exe| target.install(&load_config().0, &exe))
         .map_err(|e| format!("WinRust: {e}"))?;
-    println!("Виджет и команды добавлены. Откройте поиск WinRust (Alt+Space), чтобы он их загрузил");
+    println!("{}", tr("Виджет и команды добавлены. Откройте поиск WinRust (Alt+Space), чтобы он их загрузил", "Widget and commands added. Open WinRust search (Alt+Space) to load them", "Widgetul și comenzile au fost adăugate. Deschideți căutarea WinRust (Alt+Space) ca să le încarce"));
     Ok(())
 }
 
 #[cfg(not(feature = "winrust"))]
 fn winrust(_: bool) -> Outcome {
-    Err("собрано без поддержки WinRust".into())
+    Err(tr("собрано без поддержки WinRust", "built without WinRust support", "compilat fără suport WinRust").into())
 }
 
 /// Замок единственной копии на сеанс пользователя.
@@ -212,7 +214,7 @@ fn run(minimized: bool, profile: Option<String>, enable: bool) -> Outcome {
     let first_run = !path.exists();
     let (config, problem) = Config::load(&path);
     logging::init(&dir, config.log_level);
-    log_info!("запуск {} из {}", env!("CARGO_PKG_VERSION"), dir.display());
+    log_info!("{}", trf!("запуск {} из {}", "starting {} from {}", "pornire {} din {}", env!("CARGO_PKG_VERSION"), dir.display()));
     if let Some(problem) = problem {
         log_warn!("{problem}");
     }
@@ -225,7 +227,7 @@ fn run(minimized: bool, profile: Option<String>, enable: bool) -> Outcome {
     }
 
     let spawn = |name: &str, body: Box<dyn FnOnce() + Send>| {
-        thread::Builder::new().name(name.into()).spawn(body).map_err(|e| format!("поток {name}: {e}"))
+        thread::Builder::new().name(name.into()).spawn(body).map_err(|e| trf!("поток {name}: {e}", "thread {name}: {e}", "firul {name}: {e}"))
     };
     let s = shared.clone();
     let engine = spawn("audio", Box::new(move || audio::engine::run(&s)))?;
@@ -248,12 +250,12 @@ fn run(minimized: bool, profile: Option<String>, enable: bool) -> Outcome {
                 thread::sleep(Duration::from_millis(5));
             }
             if !handle.is_finished() {
-                log_warn!("поток {:?} не остановился вовремя", handle.thread().name());
+                log_warn!("{}", trf!("поток {:?} не остановился вовремя", "thread {:?} did not stop in time", "firul {:?} nu s-a oprit la timp", handle.thread().name()));
             }
         }
-        log_info!("завершение");
+        log_info!("{}", tr("завершение", "shutting down", "închidere"));
     };
-    ui::run(shared, minimized, Box::new(on_exit)).map_err(|e| format!("окно не создано: {e}"))
+    ui::run(shared, minimized, Box::new(on_exit)).map_err(|e| trf!("окно не создано: {e}", "window not created: {e}", "fereastra nu a fost creată: {e}"))
 }
 
 /// Раз в секунду: сохранение настроек, перечитывание файла, мост к WinRust.

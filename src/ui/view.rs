@@ -7,6 +7,8 @@ use super::canvas::{Canvas, Font, TILE_GAP, TILE_H, TILE_W, Tile, glyph, rect};
 use super::theme::mix;
 use crate::app::{State, Status};
 use crate::config::{Mode, Profile};
+use crate::i18n::tr;
+use crate::trf;
 
 pub const WIDTH: i32 = 360;
 pub const HEIGHT: i32 = 602;
@@ -38,11 +40,11 @@ impl Param {
 
     fn title(self) -> &'static str {
         match self {
-            Self::Target => "Целевая громкость",
-            Self::Gate => "Порог шума",
-            Self::Attack => "Атака",
-            Self::Release => "Восстановление",
-            Self::Ceiling => "Потолок пиков",
+            Self::Target => tr("Целевая громкость", "Target loudness", "Volum țintă"),
+            Self::Gate => tr("Порог шума", "Noise gate", "Prag de zgomot"),
+            Self::Attack => tr("Атака", "Attack", "Atac"),
+            Self::Release => tr("Восстановление", "Release", "Revenire"),
+            Self::Ceiling => tr("Потолок пиков", "Peak ceiling", "Plafon de vârf"),
         }
     }
 
@@ -100,9 +102,9 @@ impl Param {
         let v = self.value(p);
         match self {
             Self::Target | Self::Gate => format!("{v:.1} LUFS"),
-            Self::Ceiling => format!("{v:.1} дБ"),
-            _ if v >= 1000.0 => format!("{:.1} с", v / 1000.0),
-            _ => format!("{v:.0} мс"),
+            Self::Ceiling => trf!("{v:.1} дБ", "{v:.1} dB", "{v:.1} dB"),
+            _ if v >= 1000.0 => trf!("{:.1} с", "{:.1} s", "{:.1} s", v / 1000.0),
+            _ => trf!("{v:.0} мс", "{v:.0} ms", "{v:.0} ms"),
         }
     }
 }
@@ -167,8 +169,8 @@ pub struct Scene<'a> {
     pub hover: Option<Control>,
 }
 
-fn on_off(on: bool) -> &'static str {
-    if on { "Вкл." } else { "Выкл." }
+pub fn on_off(on: bool) -> &'static str {
+    if on { tr("Вкл.", "On", "Pornit") } else { tr("Выкл.", "Off", "Oprit") }
 }
 
 pub fn draw(c: &Canvas, s: &Scene) {
@@ -188,20 +190,20 @@ pub fn draw(c: &Canvas, s: &Scene) {
             c.tile(r.left, r.top, &Tile { glyph, label, state, on, hover, arrow, arrow_hover: false });
         };
         match control {
-            Control::Enabled => tile(glyph::EQUALIZER, "Ровный звук", on_off(s.status.enabled), s.status.enabled, false),
-            Control::Profile => tile(glyph::PROFILE, "Профиль", &s.status.profile_title, false, true),
+            Control::Enabled => tile(glyph::EQUALIZER, tr("Ровный звук", "Leveling", "Egalizare"), on_off(s.status.enabled), s.status.enabled, false),
+            Control::Profile => tile(glyph::PROFILE, tr("Профиль", "Profile", "Profil"), &s.status.profile_title, false, true),
             Control::Mode => {
                 let (glyph, state) = match s.status.mode {
-                    Mode::Device => (glyph::DEVICE, "Устройство"),
-                    Mode::Apps => (glyph::APPS, "Приложения"),
+                    Mode::Device => (glyph::DEVICE, tr("Устройство", "Device", "Dispozitiv")),
+                    Mode::Apps => (glyph::APPS, tr("Приложения", "Apps", "Aplicații")),
                 };
-                tile(glyph, "Режим", state, false, true);
+                tile(glyph, tr("Режим", "Mode", "Mod"), state, false, true);
             }
-            Control::Autostart => tile(glyph::POWER, "Автозапуск", on_off(s.autostart), s.autostart, false),
-            Control::Tile => tile(glyph::TILE, "Плитка", on_off(s.tile), s.tile, false),
+            Control::Autostart => tile(glyph::POWER, tr("Автозапуск", "Autostart", "Autopornire"), on_off(s.autostart), s.autostart, false),
+            Control::Tile => tile(glyph::TILE, tr("Плитка", "Tile", "Dală"), on_off(s.tile), s.tile, false),
             Control::Widget => {
                 let on = s.widget == Some(true);
-                tile(glyph::WIDGET, "На панели", on_off(on), on, false);
+                tile(glyph::WIDGET, tr("На панели", "On the bar", "Pe bară"), on_off(on), on, false);
             }
             Control::OpenConfig | Control::Close => {
                 if hover {
@@ -218,8 +220,8 @@ pub fn draw(c: &Canvas, s: &Scene) {
     }
 
     let (line, color) = match (&s.status.error, s.status.state) {
-        (_, State::NoDevice) => ("Нет устройства вывода".to_owned(), t.warn),
-        (Some(e), _) => (format!("Аудио недоступно: {e}"), t.warn),
+        (_, State::NoDevice) => (tr("Нет устройства вывода", "No output device", "Niciun dispozitiv de ieșire").to_owned(), t.warn),
+        (Some(e), _) => (trf!("Аудио недоступно: {e}", "Audio unavailable: {e}", "Audio indisponibil: {e}"), t.warn),
         _ => (s.status.device.clone(), t.dim),
     };
     c.text(rect(PAD + 4, DEVICE_TOP, right - 4, HEIGHT - 10), &line, Font::Tiny, color, DT_LEFT);
@@ -259,8 +261,8 @@ fn meters(c: &Canvas, s: &Scene) {
 
     // Уровень: −60…0 LUFS, риска показывает цель.
     let at = |lufs: f64| left + (width * ((lufs + 60.0) / 60.0).clamp(0.0, 1.0)) as i32;
-    let level = st.loudness_lufs.map_or("тишина".to_owned(), |v| format!("{v:.1} LUFS"));
-    c.text(row(6), "Уровень", Font::Text, t.text, DT_LEFT);
+    let level = st.loudness_lufs.map_or(tr("тишина", "silence", "liniște").to_owned(), |v| format!("{v:.1} LUFS"));
+    c.text(row(6), tr("Уровень", "Level", "Nivel"), Font::Text, t.text, DT_LEFT);
     c.text(row(6), &level, Font::Semi, t.dim, DT_RIGHT);
     c.fill(bar(29), t.track, 5);
     if let Some(v) = st.loudness_lufs.filter(|v| *v > -59.0) {
@@ -270,10 +272,10 @@ fn meters(c: &Canvas, s: &Scene) {
     c.fill(rect(target - 1, METERS_TOP + 26, target + 1, METERS_TOP + 37), t.text, 0);
 
     // Поправка: ноль посередине, ±30 дБ.
-    let limiting = if st.limiting { "потолок · " } else { "" };
+    let limiting = if st.limiting { tr("потолок · ", "ceiling · ", "plafon · ") } else { "" };
     let color = if st.limiting { t.warn } else { t.dim };
-    c.text(row(42), "Поправка", Font::Text, t.text, DT_LEFT);
-    c.text(row(42), &format!("{limiting}{:+.1} дБ", st.gain_db), Font::Semi, color, DT_RIGHT);
+    c.text(row(42), tr("Поправка", "Correction", "Corecție"), Font::Text, t.text, DT_LEFT);
+    c.text(row(42), &trf!("{limiting}{:+.1} дБ", "{limiting}{:+.1} dB", "{limiting}{:+.1} dB", st.gain_db), Font::Semi, color, DT_RIGHT);
     c.fill(bar(65), t.track, 5);
     let zero = WIDTH / 2;
     let x = zero + (width / 2.0 * (st.gain_db / 30.0).clamp(-1.0, 1.0)) as i32;

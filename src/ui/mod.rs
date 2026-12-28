@@ -31,6 +31,8 @@ use windows::core::{HSTRING, Result, w};
 use crate::app::{Shared, State, Status};
 use crate::autostart;
 use crate::config::{Mode, Profile};
+use crate::i18n::{self, Language, tr};
+use crate::trf;
 use crate::ipc::UiRequest;
 use menu::Item;
 use theme::Theme;
@@ -54,6 +56,7 @@ pub enum Command {
     Quit,
     Mode(Mode),
     Profile(usize),
+    Language(Language),
 }
 
 struct Ui {
@@ -130,7 +133,7 @@ pub fn run(shared: Arc<Shared>, minimized: bool, on_exit: Box<dyn Fn()>) -> Resu
         with(Ui::refresh_tray);
         #[cfg(feature = "winrust")]
         if let Err(e) = tile::start(tile_shared, instance) {
-            crate::log_warn!("плитка WinRust недоступна: {e}");
+            crate::log_warn!("{}", trf!("плитка WinRust недоступна: {e}", "WinRust tile unavailable: {e}", "dala WinRust este indisponibilă: {e}"));
         }
         SetTimer(Some(hwnd), TIMER, SLOW_MS, None);
         if !minimized {
@@ -164,7 +167,7 @@ fn winrust_state() -> Option<bool> {
 
 #[cfg(feature = "winrust")]
 fn toggle_winrust(shared: &Shared) -> std::result::Result<(), String> {
-    let Some(w) = crate::winrust_integration::WinRust::find() else { return Err("WinRust не найден".into()) };
+    let Some(w) = crate::winrust_integration::WinRust::find() else { return Err(tr("WinRust не найден", "WinRust not found", "WinRust nu a fost găsit").into()) };
     if w.installed() {
         w.uninstall()
     } else {
@@ -175,17 +178,19 @@ fn toggle_winrust(shared: &Shared) -> std::result::Result<(), String> {
 
 #[cfg(not(feature = "winrust"))]
 fn toggle_winrust(_: &Shared) -> std::result::Result<(), String> {
-    Err("собрано без поддержки WinRust".into())
+    Err(tr("собрано без поддержки WinRust", "built without WinRust support", "compilat fără suport WinRust").into())
 }
 
 fn tooltip(s: &Status) -> String {
     match s.state {
-        State::Disabled => "Leveler: выключен".into(),
-        State::NoDevice => "Leveler: нет устройства вывода".into(),
-        State::Error => "Leveler: аудио недоступно".into(),
-        State::Idle => format!("Leveler · {}\nтишина, {:+.0} дБ", s.profile_title, s.gain_db + 0.0),
-        State::Active => format!(
+        State::Disabled => tr("Leveler: выключен", "Leveler: off", "Leveler: oprit").into(),
+        State::NoDevice => tr("Leveler: нет устройства вывода", "Leveler: no output device", "Leveler: niciun dispozitiv de ieșire").into(),
+        State::Error => tr("Leveler: аудио недоступно", "Leveler: audio unavailable", "Leveler: audio indisponibil").into(),
+        State::Idle => trf!("Leveler · {}\nтишина, {:+.0} дБ", "Leveler · {}\nsilence, {:+.0} dB", "Leveler · {}\nliniște, {:+.0} dB", s.profile_title, s.gain_db + 0.0),
+        State::Active => trf!(
             "Leveler · {}\n{:.0} LUFS, {:+.0} дБ",
+            "Leveler · {}\n{:.0} LUFS, {:+.0} dB",
+            "Leveler · {}\n{:.0} LUFS, {:+.0} dB",
             s.profile_title,
             s.loudness_lufs.unwrap_or_default(),
             s.gain_db
@@ -357,6 +362,12 @@ fn execute(command: Command) {
             shared.update(|c| c.mode = mode);
             Ok(())
         }
+        Command::Language(language) => {
+            shared.update(|c| c.language = language);
+            i18n::set(language);
+            with(Ui::refresh_tray);
+            Ok(())
+        }
         Command::Profile(i) => {
             shared.update(|c| {
                 if let Some(id) = c.profiles.keys().nth(i).cloned() {
@@ -401,9 +412,22 @@ fn execute(command: Command) {
 fn profile_items(shared: &Shared) -> Vec<Item> {
     let config = shared.config();
     let item = |(i, (id, p)): (usize, (&String, &Profile))| {
-        Item::action(Command::Profile(i), p.title.as_str(), *id == config.profile)
+        Item::action(Command::Profile(i), i18n::profile_title(&p.title), *id == config.profile)
     };
     config.profiles.iter().enumerate().map(item).collect()
+}
+
+/// Названия языков не переводим: свой язык узнают и в чужом меню.
+fn language_items(shared: &Shared) -> Vec<Item> {
+    let current = shared.config().language;
+    [
+        (Language::Auto, tr("Как в Windows", "Same as Windows", "Ca în Windows")),
+        (Language::Ru, "Русский"),
+        (Language::En, "English"),
+        (Language::Ro, "Română"),
+    ]
+    .map(|(language, name)| Item::action(Command::Language(language), name, language == current))
+    .into()
 }
 
 fn tray_menu() {
@@ -417,19 +441,23 @@ fn tray_menu() {
     let status = shared.status();
     let mut items = vec![
         Item::Caption(tooltip(&status).replace('\n', ": ")),
-        Item::action(Command::Toggle, "Ровный звук", status.enabled),
-        Item::action(Command::Autostart, "Автозапуск", autostart),
+        Item::action(Command::Toggle, tr("Ровный звук", "Leveling", "Egalizare"), status.enabled),
+        Item::action(Command::Autostart, tr("Автозапуск", "Autostart", "Autopornire"), autostart),
     ];
     if let Some(on) = winrust {
-        items.push(Item::action(Command::Tile, "Плитка в быстрых настройках", shared.config().winrust.tile));
-        items.push(Item::action(Command::Widget, "Виджет на панели WinRust", on));
+        let tile = tr("Плитка в быстрых настройках", "Quick settings tile", "Dală în setările rapide");
+        items.push(Item::action(Command::Tile, tile, shared.config().winrust.tile));
+        let widget = tr("Виджет на панели WinRust", "Widget on the WinRust bar", "Widget pe bara WinRust");
+        items.push(Item::action(Command::Widget, widget, on));
     }
-    items.extend([Item::Line, Item::Caption("Профиль".into())]);
+    items.extend([Item::Line, Item::Caption(tr("Профиль", "Profile", "Profil").into())]);
     items.extend(profile_items(&shared));
+    items.extend([Item::Line, Item::Caption(tr("Язык", "Language", "Limbă").into())]);
+    items.extend(language_items(&shared));
     items.extend([
         Item::Line,
-        Item::action(Command::Show, "Настройки", false),
-        Item::action(Command::Quit, "Выход", false),
+        Item::action(Command::Show, tr("Настройки", "Settings", "Setări"), false),
+        Item::action(Command::Quit, tr("Выход", "Quit", "Ieșire"), false),
     ]);
     let mut at = POINT::default();
     let _ = unsafe { GetCursorPos(&mut at) };
@@ -474,7 +502,9 @@ fn activate(control: Control) {
         Control::Mode => {
             if let Some(mode) = with(|ui| ui.shared.config().mode) {
                 let item = |m, label| Item::action(Command::Mode(m), label, mode == m);
-                tile_menu(control, vec![item(Mode::Device, "Устройство (LUFS)"), item(Mode::Apps, "Приложения (по пикам)")]);
+                let device = tr("Устройство (LUFS)", "Device (LUFS)", "Dispozitiv (LUFS)");
+                let apps = tr("Приложения (по пикам)", "Apps (by peaks)", "Aplicații (după vârfuri)");
+                tile_menu(control, vec![item(Mode::Device, device), item(Mode::Apps, apps)]);
             }
             return;
         }

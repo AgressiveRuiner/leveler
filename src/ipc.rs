@@ -17,7 +17,8 @@ use windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
 use windows::core::HSTRING;
 
 use crate::app::Shared;
-use crate::log_warn;
+use crate::i18n::tr;
+use crate::{log_warn, trf};
 
 const MAX_LINE: u64 = 4096;
 
@@ -31,7 +32,7 @@ pub fn pipe_name() -> String {
 pub fn serve(name: &str, handle: impl Fn(&str) -> String) {
     loop {
         if let Err(e) = serve_one(name, &handle) {
-            log_warn!("канал команд: {e}");
+            log_warn!("{}", trf!("канал команд: {e}", "command pipe: {e}", "canal de comenzi: {e}"));
             std::thread::sleep(Duration::from_secs(1));
         }
     }
@@ -116,7 +117,7 @@ pub fn dispatch(shared: &Shared, line: &str, ui: impl Fn(UiRequest)) -> String {
         }
         "show" => ui(UiRequest::Show),
         "quit" => ui(UiRequest::Quit),
-        _ => return error_json("неизвестная команда"),
+        _ => return error_json(tr("неизвестная команда", "unknown command", "comandă necunoscută")),
     }
     shared.status().json()
 }

@@ -14,6 +14,8 @@ use super::loudness::{LoudnessMeter, SILENCE_DB};
 use super::recovery::Recovery;
 use super::volume::VolumeTracker;
 use super::Telemetry;
+use crate::i18n::tr;
+use crate::trf;
 use crate::config::Profile;
 use crate::{log_debug, log_info};
 
@@ -92,7 +94,7 @@ impl Capture {
                 _ => false,
             };
             if !is_float || head.wBitsPerSample != 32 || head.nChannels == 0 {
-                return Err(Error::new(AUDCLNT_E_UNSUPPORTED_FORMAT, "формат микшера не float32"));
+                return Err(Error::new(AUDCLNT_E_UNSUPPORTED_FORMAT, tr("формат микшера не float32", "mixer format is not float32", "formatul mixerului nu este float32")));
             }
             client.Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_LOOPBACK, BUFFER_100NS, 0, format, None)?;
             let reader = client.GetService()?;
@@ -151,11 +153,11 @@ impl DeviceBackend {
             let key = format!("device:{id}");
             let mut current = f64::from(volume.GetMasterVolumeLevel()?);
             if let Some(base) = recovery.take(&key, current) {
-                log_info!("возвращаю громкость после сбоя: {current:.1} → {base:.1} дБ");
+                log_info!("{}", trf!("возвращаю громкость после сбоя: {current:.1} → {base:.1} дБ", "restoring volume after a crash: {current:.1} → {base:.1} dB", "readuc volumul după o cădere: {current:.1} → {base:.1} dB"));
                 volume.SetMasterVolumeLevel(base as f32, &EVENT_CONTEXT)?;
                 current = f64::from(volume.GetMasterVolumeLevel()?);
             }
-            log_debug!("диапазон устройства {min:.1}…{max:.1} дБ, шаг {step:.2}");
+            log_debug!("{}", trf!("диапазон устройства {min:.1}…{max:.1} дБ, шаг {step:.2}", "device range {min:.1}…{max:.1} dB, step {step:.2}", "intervalul dispozitivului {min:.1}…{max:.1} dB, pas {step:.2}"));
             let tracker = VolumeTracker::new(current, min.into(), max.into(), step.into());
             recovery.remember(&key, tracker.base());
             Ok(Self {
@@ -180,7 +182,7 @@ impl DeviceBackend {
                 return Ok(Telemetry { gain_db: self.tracker.applied(), idle: true, ..Default::default() });
             }
             let capture = Capture::open(&self.device)?;
-            log_debug!("захват: {} Гц, каналов {}", capture.rate, capture.channels);
+            log_debug!("{}", trf!("захват: {} Гц, каналов {}", "capture: {} Hz, channels {}", "captură: {} Hz, canale {}", capture.rate, capture.channels));
             let meter = LoudnessMeter::new(capture.rate, capture.channels as u16, p.window_ms);
             self.window_ms = p.window_ms;
             self.capture = Some((capture, meter));
@@ -214,7 +216,7 @@ impl DeviceBackend {
             }
         }
         if self.silent > CLOSE_CAPTURE_AFTER_S {
-            log_debug!("тишина, захват закрыт");
+            log_debug!("{}", tr("тишина, захват закрыт", "silence, capture closed", "liniște, captura a fost închisă"));
             self.capture = None;
         }
         Ok(Telemetry {
@@ -230,7 +232,7 @@ impl DeviceBackend {
     fn sync_base(&mut self, recovery: &mut Recovery) -> Result<()> {
         let current = f64::from(unsafe { self.volume.GetMasterVolumeLevel()? });
         if self.tracker.observe(current) {
-            log_debug!("громкость изменил пользователь, база {:.1} дБ", self.tracker.base());
+            log_debug!("{}", trf!("громкость изменил пользователь, база {:.1} дБ", "volume changed by the user, base {:.1} dB", "volum schimbat de utilizator, bază {:.1} dB", self.tracker.base()));
             recovery.remember(&self.key, self.tracker.base());
         }
         Ok(())
@@ -244,7 +246,7 @@ impl DeviceBackend {
         match restored {
             Ok(()) => recovery.forget(&self.key),
             // Устройство отключено: запись останется до его возвращения.
-            Err(e) => log_info!("громкость устройства вернём позже: {e}"),
+            Err(e) => log_info!("{}", trf!("громкость устройства вернём позже: {e}", "device volume will be restored later: {e}", "volumul dispozitivului va fi readus mai târziu: {e}")),
         }
     }
 }

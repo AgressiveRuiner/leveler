@@ -1,0 +1,33 @@
+# Copiați lângă leveler.exe cu numele leveler.toml (mod portabil)
+# sau în %APPDATA%\Leveler\leveler.toml. Scrieți doar ce schimbați.
+enabled = true
+profile = "voice"        # voice | movies | late-night | low-latency | al dvs.
+mode = "device"          # device: tot dispozitivul, LUFS | apps: fiecare aplicație, vârfuri
+log_level = "info"       # error | warn | info | debug
+language = "auto"        # auto: ca în Windows | ru | en | ro
+
+[apps]                   # contează doar cu mode = "apps"
+filter = "blacklist"     # off | blacklist | whitelist
+list = ["discord.exe", "game.exe"]
+
+[winrust]
+hotkey = "Win+Shift+L"   # "" o dezactivează
+tile = true              # dală într-o celulă liberă din setările rapide
+
+[profiles.movies]        # modificarea unui profil încorporat
+target_lufs = -24.0
+
+[profiles.podcast]       # profil propriu
+title = "Podcast"
+target_lufs = -17.0      # volumul dorit
+gate_lufs = -48.0        # sub acest nivel câștigul este înghețat
+attack_ms = 80.0         # viteza de reducere
+release_ms = 2000.0      # viteza de creștere
+ceiling_db = -3.0        # plafon de vârf, reacționează cu întârziere
+max_boost_db = 9.0
+max_cut_db = 20.0
+deadband_db = 1.5        # abaterile mai mici sunt ignorate
+max_rise_db_s = 6.0
+max_fall_db_s = 60.0
+window_ms = 2500.0       # mai lung: mai calm, mai scurt: mai rapid
+tick_ms = 20

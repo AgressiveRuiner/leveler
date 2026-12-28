@@ -15,6 +15,7 @@ use super::loudness::{PeakLoudness, SILENCE_DB, amp_to_db, db_to_amp};
 use super::recovery::Recovery;
 use super::volume::VolumeTracker;
 use super::{AppGain, Telemetry};
+use crate::trf;
 use crate::config::{Apps, Profile};
 use crate::{log_debug, log_info};
 
@@ -124,7 +125,7 @@ impl AppsBackend {
                 continue;
             }
             let mut gone = self.sessions.swap_remove(i);
-            log_debug!("{}: сессия отпущена", gone.exe);
+            log_debug!("{}", trf!("{}: сессия отпущена", "{}: session released", "{}: sesiune eliberată", gone.exe));
             // Для закрытого приложения запись остаётся: Windows могла
             // сохранить сниженную громкость, проверим при новом запуске.
             if gone.restore().is_ok() && alive.is_some() {
@@ -134,11 +135,11 @@ impl AppsBackend {
         for (instance, control) in found {
             match Self::adopt(instance, control, filter, recovery) {
                 Ok(Some(session)) => {
-                    log_debug!("{}: сессия под управлением", session.exe);
+                    log_debug!("{}", trf!("{}: сессия под управлением", "{}: session under control", "{}: sesiune preluată", session.exe));
                     self.sessions.push(session);
                 }
                 Ok(None) => {}
-                Err(e) => log_debug!("сессия пропущена: {e}"),
+                Err(e) => log_debug!("{}", trf!("сессия пропущена: {e}", "session skipped: {e}", "sesiune omisă: {e}")),
             }
         }
         Ok(())
@@ -156,7 +157,7 @@ impl AppsBackend {
         let key = session_key(&control)?;
         let mut current = read_db(&volume)?;
         if let Some(base) = recovery.take(&key, current) {
-            log_info!("{exe}: возвращаю громкость {current:.1} → {base:.1} дБ");
+            log_info!("{}", trf!("{exe}: возвращаю громкость {current:.1} → {base:.1} дБ", "{exe}: restoring volume {current:.1} → {base:.1} dB", "{exe}: readuc volumul {current:.1} → {base:.1} dB"));
             write_db(&volume, base)?;
             current = read_db(&volume)?;
         }

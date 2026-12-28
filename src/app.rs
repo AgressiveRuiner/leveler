@@ -10,7 +10,8 @@ use serde::Serialize;
 use crate::audio::{AppGain, Telemetry};
 use crate::audio::leveler::Activity;
 use crate::config::{Config, FILE_NAME, Mode};
-use crate::{log_info, log_warn, logging};
+use crate::i18n::{self, profile_title, tr};
+use crate::{log_info, log_warn, logging, trf};
 
 /// Версия формата JSON: растёт только при несовместимых изменениях.
 pub const STATUS_SCHEMA: u32 = 1;
@@ -73,7 +74,7 @@ impl Status {
             enabled: config.enabled,
             state: live.state,
             profile: config.profile.clone(),
-            profile_title: profile.title,
+            profile_title: profile_title(&profile.title).to_owned(),
             mode: config.mode,
             target_lufs: profile.target_lufs,
             loudness_lufs: t.reading.map(|r| round1(r.loudness)),
@@ -156,7 +157,7 @@ impl Shared {
         self.update(|c| {
             let id = c.find_profile(name).ok_or_else(|| {
                 let known: Vec<_> = c.profiles.keys().map(String::as_str).collect();
-                format!("нет профиля «{name}», есть: {}", known.join(", "))
+                trf!("нет профиля «{name}», есть: {}", "no profile \"{name}\", available: {}", "nu există profilul „{name}”, disponibile: {}", known.join(", "))
             })?;
             c.profile = id;
             Ok(())
@@ -166,7 +167,7 @@ impl Shared {
     pub fn save_now(&self) {
         if self.dirty.swap(false, SeqCst) {
             if let Err(e) = self.config().save(&self.config_path()) {
-                log_warn!("настройки не сохранены: {e}");
+                log_warn!("{}", trf!("настройки не сохранены: {e}", "settings not saved: {e}", "setările nu au fost salvate: {e}"));
             }
             *lock(&self.file_time) = self.mtime();
         }
@@ -185,11 +186,12 @@ impl Shared {
         *lock(&self.file_time) = now;
         let (config, error) = Config::load(&self.config_path());
         if let Some(error) = error {
-            log_warn!("правка не применена, {error}");
+            log_warn!("{}", trf!("правка не применена, {error}", "edit not applied, {error}", "modificarea nu a fost aplicată, {error}"));
             return;
         }
-        log_info!("настройки перечитаны");
+        log_info!("{}", tr("настройки перечитаны", "settings reloaded", "setările au fost reîncărcate"));
         logging::set_level(config.log_level);
+        i18n::set(config.language);
         *lock(&self.config) = config;
         self.generation.fetch_add(1, SeqCst);
         self.notify();
