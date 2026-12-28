@@ -1,0 +1,32 @@
+# Скопируйте рядом с leveler.exe под именем leveler.toml (portable-режим)
+# или в %APPDATA%\Leveler\leveler.toml. Можно указать только то, что меняете.
+enabled = true
+profile = "voice"        # voice | movies | late-night | low-latency | свой
+mode = "device"          # device: устройство, LUFS | apps: каждое приложение, пики
+log_level = "info"       # error | warn | info | debug
+
+[apps]                   # действует только при mode = "apps"
+filter = "blacklist"     # off | blacklist | whitelist
+list = ["discord.exe", "game.exe"]
+
+[winrust]
+hotkey = "Win+Shift+L"   # "" отключает
+tile = true              # плитка в пустой ячейке быстрых настроек
+
+[profiles.movies]        # правка встроенного профиля
+target_lufs = -24.0
+
+[profiles.podcast]       # свой профиль
+title = "Podcast"
+target_lufs = -17.0      # к чему стремимся
+gate_lufs = -48.0        # тише этого gain заморожен
+attack_ms = 80.0         # скорость убавления
+release_ms = 2000.0      # скорость прибавления
+ceiling_db = -3.0        # потолок пиков, срабатывает с опозданием
+max_boost_db = 9.0
+max_cut_db = 20.0
+deadband_db = 1.5        # меньшие отклонения не трогаем
+max_rise_db_s = 6.0
+max_fall_db_s = 60.0
+window_ms = 2500.0       # длиннее: спокойнее, короче: быстрее
+tick_ms = 20
