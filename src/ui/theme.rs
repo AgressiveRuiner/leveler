@@ -101,7 +101,7 @@ impl Theme {
             lit,
             lit_edge: mix(lit, self.accent, 0.8),
             track: mix(card, self.text, 0.24),
-            dim: legible(self.dim, self.text, card),
+            dim: legible(legible(self.dim, self.text, card), self.text, self.bg),
             clear: true,
             ..self
         }
