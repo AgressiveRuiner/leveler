@@ -8,7 +8,7 @@ use windows::Win32::Graphics::Gdi::*;
 use windows::Win32::Graphics::GdiPlus::*;
 use windows::core::{PCWSTR, w};
 
-use super::theme::{Theme, rgb};
+use super::theme::{Hue, Theme, mix, rgb};
 
 /// Размеры плитки WinRust при 96 DPI.
 pub const TILE_W: i32 = 104;
@@ -137,13 +137,14 @@ impl Canvas<'_> {
         }
         let ui = w!("Segoe UI");
         let semi = w!("Segoe UI Semibold");
+        let clear = self.theme.clear;
         let (face, size, weight) = match font {
-            Font::Text => (ui, 13, 400),
-            Font::Semi => (semi, 13, 600),
-            Font::Title => (semi, 15, 600),
-            Font::Tiny => (ui, 11, 400),
+            Font::Text => (ui, if clear { 14 } else { 13 }, 400),
+            Font::Semi => (semi, if clear { 14 } else { 13 }, 600),
+            Font::Title => (semi, if clear { 17 } else { 15 }, 600),
+            Font::Tiny => (ui, if clear { 13 } else { 11 }, 400),
             Font::Icon => (icon_face(), 16, 400),
-            Font::SmallIcon => (icon_face(), 11, 400),
+            Font::SmallIcon => (icon_face(), if clear { 13 } else { 11 }, 400),
         };
         unsafe {
             let handle = CreateFontW(
@@ -165,22 +166,33 @@ impl Canvas<'_> {
         let full = rect(left, top, left + TILE_W, top + TILE_H);
         let (mut base, edge) = if tile.on { (t.lit, t.lit_edge) } else { (t.card, t.edge) };
         if tile.hover {
-            base = super::theme::mix(base, t.text, 0.05);
+            base = mix(base, t.text, 0.05);
         }
         self.panel(full, base, edge, 20);
         let badge = badge_rect(left, top);
-        self.fill(badge, if tile.on { t.accent } else { super::theme::mix(base, t.text, 0.12) }, 34);
-        self.text(badge, tile.glyph, Font::Icon, if tile.on { t.on_accent } else { t.text }, DT_CENTER);
+        let (fill, ink) = match tile.hue.map(|h| t.hue(h)) {
+            _ if tile.on => (t.accent, t.on_accent),
+            Some(hue) => (mix(base, hue, 0.24), hue),
+            None => (mix(base, t.text, 0.12), t.text),
+        };
+        self.fill(badge, fill, 34);
+        self.text(badge, tile.glyph, Font::Icon, ink, DT_CENTER);
         if tile.arrow {
             let more = more_rect(left, top);
             if tile.arrow_hover {
-                self.fill(more, super::theme::mix(base, t.text, 0.12), 28);
+                self.fill(more, mix(base, t.text, 0.12), 28);
             }
-            let ink = if tile.arrow_hover { t.text } else { super::theme::mix(t.text, base, 0.45) };
+            let ink = if tile.arrow_hover { t.text } else { mix(t.text, base, if t.clear { 0.2 } else { 0.45 }) };
             self.text(more, glyph::CHEVRON, Font::SmallIcon, ink, DT_CENTER);
         }
-        self.text(rect(left + 12, top + 47, left + 100, top + 63), tile.label, Font::Semi, t.text, DT_LEFT);
-        self.text(rect(left + 12, top + 62, left + 100, top + 76), tile.state, Font::Tiny, t.dim, DT_LEFT);
+        // В окне строки выше: шрифт там крупнее. На включённой плитке состояние пишется основным цветом.
+        let ink = if t.clear && tile.on { t.text } else { t.dim };
+        let row = |from, to| {
+            let (from, to, side) = if t.clear { (from - 2, to + 2, 10) } else { (from, to, 12) };
+            rect(left + side, top + from, left + if t.clear { TILE_W - 4 } else { 100 }, top + to)
+        };
+        self.text(row(47, 63), tile.label, Font::Semi, t.text, DT_LEFT);
+        self.text(row(62, 76), tile.state, Font::Tiny, ink, DT_LEFT);
     }
 }
 
@@ -202,6 +214,8 @@ pub struct Tile<'a> {
     pub glyph: &'a str,
     pub label: &'a str,
     pub state: &'a str,
+    /// Свой цвет значка выключенной плитки, только в окне Leveler.
+    pub hue: Option<Hue>,
     pub on: bool,
     pub hover: bool,
     pub arrow: bool,

@@ -118,7 +118,7 @@ pub fn run(shared: Arc<Shared>, minimized: bool, on_exit: Box<dyn Fn()>) -> Resu
             hwnd,
             shared,
             on_exit,
-            theme: Theme::current(),
+            theme: Theme::window(),
             tray: Tray::new(hwnd),
             taskbar_created,
             dpi: GetDpiForWindow(hwnd).max(96),
@@ -200,7 +200,7 @@ fn tooltip(s: &Status) -> String {
 
 impl Ui {
     fn apply_theme(&mut self) {
-        self.theme = Theme::current();
+        self.theme = Theme::window();
         let round = DWMWCP_ROUND;
         unsafe {
             // В Windows 10 углы останутся прямыми: там такого атрибута нет.

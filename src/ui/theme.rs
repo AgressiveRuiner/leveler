@@ -42,9 +42,33 @@ pub struct Theme {
     pub warn: u32,
     pub light: bool,
     pub square: bool,
+    /// Окно Leveler: крупные подписи и заметные карточки. Плитка внутри панели WinRust остаётся как соседние.
+    pub clear: bool,
+}
+
+/// Сочетаются с терракотой: у каждой плитки и шкалы окна свой цвет, чтобы они различались с первого взгляда.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hue {
+    Sand,
+    Sky,
+    Sage,
+    Plum,
+    Teal,
 }
 
 impl Theme {
+    /// Цвет темнее на светлом фоне, чтобы значок читался.
+    pub fn hue(&self, hue: Hue) -> u32 {
+        let color = match hue {
+            Hue::Sand => 0xE0B36A,
+            Hue::Sky => 0x8AB4D8,
+            Hue::Sage => 0x9CC48A,
+            Hue::Plum => 0xC3A0DC,
+            Hue::Teal => 0x74C2B4,
+        };
+        if self.light { mix(color, 0, 0.45) } else { color }
+    }
+
     pub fn new(bg: u32, accent: u32, text: u32, dim: u32, light: bool, white_ink: bool, square: bool) -> Self {
         let card = if light { 0xFF_FFFF } else { mix(bg, text, 0.06) };
         let lit = mix(card, accent, 0.2);
@@ -63,7 +87,29 @@ impl Theme {
             warn: if light { 0xB35A00 } else { 0xF0A030 },
             light,
             square,
+            clear: false,
         }
+    }
+
+    /// Те же цвета для своего окна: карточки отделены от фона, подписи читаются (контраст не ниже 7:1).
+    fn cleared(self) -> Self {
+        let card = if self.light { self.card } else { mix(self.bg, self.text, 0.09) };
+        let lit = mix(card, self.accent, if self.light { 0.2 } else { 0.28 });
+        Self {
+            card,
+            edge: if self.light { mix(self.bg, self.dim, 0.5) } else { mix(card, self.text, 0.16) },
+            lit,
+            lit_edge: mix(lit, self.accent, 0.8),
+            track: mix(card, self.text, 0.24),
+            dim: legible(self.dim, self.text, card),
+            clear: true,
+            ..self
+        }
+    }
+
+    /// Цвета окна и меню Leveler.
+    pub fn window() -> Self {
+        Self::current().cleared()
     }
 
     pub fn current() -> Self {
@@ -111,6 +157,24 @@ fn readable(color: u32, dark: bool) -> u32 {
     }
 }
 
+/// Контраст двух цветов по WCAG: от 1 до 21.
+fn contrast(a: u32, b: u32) -> f64 {
+    let bright = |c: u32| {
+        let part = |shift: u32| {
+            let v = f64::from((c >> shift) & 0xFF) / 255.0;
+            if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+        };
+        0.2126 * part(16) + 0.7152 * part(8) + 0.0722 * part(0)
+    };
+    let (a, b) = (bright(a) + 0.05, bright(b) + 0.05);
+    a.max(b) / a.min(b)
+}
+
+/// Сдвигает приглушённый цвет к основному, пока он не станет читаться на `base`.
+pub fn legible(dim: u32, text: u32, base: u32) -> u32 {
+    (0..=10).map(|i| mix(dim, text, f64::from(i) / 10.0)).find(|c| contrast(*c, base) >= 7.0).unwrap_or(text)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -121,6 +185,22 @@ mod tests {
         assert_eq!(mix(0x000000, 0xFFFFFF, 0.5), 0x808080);
         assert_eq!(readable(0x000000, true), 0x828282);
         assert!(luma(readable(0xFFFFFF, false)) < 125.0);
+    }
+
+    #[test]
+    fn window_labels_are_readable() {
+        // «Глина» и светлая тема Windows.
+        for t in [
+            Theme::new(0x191919, 0xD97757, 0xEFEFEF, 0x8F8F8F, false, false, false),
+            Theme::new(0xF3F3F3, 0x0067C0, 0x1A1A1A, 0x5F5F5F, true, true, false),
+        ] {
+            let t = t.cleared();
+            for base in [t.bg, t.card] {
+                assert!(contrast(t.dim, base) >= 7.0 && contrast(t.text, base) >= 7.0, "{base:06X}");
+            }
+            assert!(contrast(t.text, t.lit) >= 7.0);
+        }
+        assert!((contrast(0, 0xFF_FFFF) - 21.0).abs() < 0.01);
     }
 
     #[test]

@@ -4,7 +4,7 @@ use windows::Win32::Foundation::{POINT, RECT};
 use windows::Win32::Graphics::Gdi::{DT_CENTER, DT_LEFT, DT_RIGHT};
 
 use super::canvas::{Canvas, Font, TILE_GAP, TILE_H, TILE_W, Tile, glyph, rect};
-use super::theme::mix;
+use super::theme::{Hue, mix};
 use crate::app::{State, Status};
 use crate::config::{Mode, Profile};
 use crate::i18n::tr;
@@ -177,7 +177,7 @@ pub fn draw(c: &Canvas, s: &Scene) {
     let t = c.theme;
     let right = WIDTH - PAD;
     // Кромка окна, как у панелей WinRust.
-    c.panel(rect(0, 0, WIDTH, HEIGHT), t.bg, mix(t.bg, if t.light { t.dim } else { t.text }, if t.light { 0.3 } else { 0.12 }), 16);
+    c.panel(rect(0, 0, WIDTH, HEIGHT), t.bg, mix(t.bg, if t.light { t.dim } else { t.text }, if t.light { 0.4 } else { 0.22 }), 16);
     c.text(rect(PAD + 4, 10, 200, 40), "Leveler", Font::Title, t.text, DT_LEFT);
 
     c.panel(rect(PAD, METERS_TOP, right, METERS_TOP + METERS_H), t.card, t.edge, 24);
@@ -186,8 +186,15 @@ pub fn draw(c: &Canvas, s: &Scene) {
 
     for (control, r) in controls(s.widget.is_some()) {
         let hover = s.hover == Some(control);
+        let hue = match control {
+            Control::Profile => Hue::Sand,
+            Control::Mode => Hue::Sky,
+            Control::Autostart => Hue::Sage,
+            Control::Tile => Hue::Plum,
+            _ => Hue::Teal,
+        };
         let tile = |glyph, label, state, on, arrow| {
-            c.tile(r.left, r.top, &Tile { glyph, label, state, on, hover, arrow, arrow_hover: false });
+            c.tile(r.left, r.top, &Tile { glyph, label, state, on, hover, arrow, arrow_hover: false, hue: Some(hue) });
         };
         match control {
             Control::Enabled => tile(glyph::EQUALIZER, tr("Ровный звук", "Leveling", "Egalizare"), on_off(s.status.enabled), s.status.enabled, false),
@@ -243,7 +250,7 @@ fn slider(c: &Canvas, r: RECT, param: Param, profile: &Profile) {
     let t = c.theme;
     let row = rect(INNER, r.top, WIDTH - INNER, r.top + 20);
     c.text(row, param.title(), Font::Text, t.text, DT_LEFT);
-    c.text(row, &param.format(profile), Font::Semi, t.dim, DT_RIGHT);
+    c.text(row, &param.format(profile), Font::Semi, t.text, DT_RIGHT);
     let y = r.top + 29;
     let x = INNER + 8 + (f64::from(WIDTH - 2 * INNER - 16) * param.position(profile)) as i32;
     c.fill(rect(INNER, y - 2, WIDTH - INNER, y + 2), t.track, 4);
@@ -263,24 +270,24 @@ fn meters(c: &Canvas, s: &Scene) {
     let at = |lufs: f64| left + (width * ((lufs + 60.0) / 60.0).clamp(0.0, 1.0)) as i32;
     let level = st.loudness_lufs.map_or(tr("тишина", "silence", "liniște").to_owned(), |v| format!("{v:.1} LUFS"));
     c.text(row(6), tr("Уровень", "Level", "Nivel"), Font::Text, t.text, DT_LEFT);
-    c.text(row(6), &level, Font::Semi, t.dim, DT_RIGHT);
+    c.text(row(6), &level, Font::Semi, t.text, DT_RIGHT);
     c.fill(bar(29), t.track, 5);
     if let Some(v) = st.loudness_lufs.filter(|v| *v > -59.0) {
-        c.fill(RECT { right: at(v).max(left + 5), ..bar(29) }, t.accent, 5);
+        c.fill(RECT { right: at(v).max(left + 5), ..bar(29) }, t.hue(Hue::Sage), 5);
     }
     let target = at(st.target_lufs);
     c.fill(rect(target - 1, METERS_TOP + 26, target + 1, METERS_TOP + 37), t.text, 0);
 
     // Поправка: ноль посередине, ±30 дБ.
     let limiting = if st.limiting { tr("потолок · ", "ceiling · ", "plafon · ") } else { "" };
-    let color = if st.limiting { t.warn } else { t.dim };
+    let color = if st.limiting { t.warn } else { t.text };
     c.text(row(42), tr("Поправка", "Correction", "Corecție"), Font::Text, t.text, DT_LEFT);
     c.text(row(42), &trf!("{limiting}{:+.1} дБ", "{limiting}{:+.1} dB", "{limiting}{:+.1} dB", st.gain_db), Font::Semi, color, DT_RIGHT);
     c.fill(bar(65), t.track, 5);
     let zero = WIDTH / 2;
     let x = zero + (width / 2.0 * (st.gain_db / 30.0).clamp(-1.0, 1.0)) as i32;
     if x != zero {
-        let color = if st.limiting { t.warn } else { t.accent };
+        let color = if st.limiting { t.warn } else { t.hue(Hue::Sand) };
         c.fill(RECT { left: x.min(zero), right: x.max(zero), ..bar(65) }, color, 0);
     }
     c.fill(rect(zero - 1, METERS_TOP + 62, zero + 1, METERS_TOP + 73), t.text, 0);

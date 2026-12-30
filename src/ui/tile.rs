@@ -419,6 +419,7 @@ impl Overlay {
             hover: self.hover.is_some(),
             arrow: true,
             arrow_hover: self.hover == Some(Part::Arrow),
+            hue: None,
         };
         canvas::paint(self.hwnd, self.dpi, &self.theme, |c| c.tile(0, 0, &tile));
     }
