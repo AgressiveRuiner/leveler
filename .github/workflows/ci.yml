@@ -33,3 +33,35 @@ jobs:
           name: leveler-windows-x64
           path: target/release/leveler.exe
           if-no-files-found: error
+
+  # Новая версия в Cargo.toml на main: выпуск появляется сам
+  release:
+    name: Выпуск
+    needs: windows
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: leveler-windows-x64, path: files }
+      - name: Выложить
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = 'v' + (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          $have = gh api "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name'
+          if ($LASTEXITCODE) { throw 'не удалось прочитать список выпусков' }
+          if ($have -contains $tag) { "$tag уже выложен"; exit 0 }
+          $notes = @"
+          Скачайте **leveler.exe** и запустите: значок появится в трее. Интерфейс на русском, английском и румынском. Файл не подписан, SmartScreen предупредит.
+
+          **English.** Download and run **leveler.exe**: its icon appears in the tray. The file is not signed, so SmartScreen will warn.
+
+          SHA-256: ``$((Get-FileHash files/leveler.exe).Hash.ToLower())``
+          "@
+          gh release create $tag files/leveler.exe --target $env:GITHUB_SHA --title "Leveler $tag" --notes $notes
+          if ($LASTEXITCODE) { throw 'выпуск не создан' }

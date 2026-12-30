@@ -4,6 +4,10 @@
 
 Menține volumul constant în Windows 10/11. Un singur exe scris în Rust, fără driver, fără drepturi de administrator și fără componente terțe. Funcționează singur și împreună cu [WinRust](https://github.com/HuhDept/WinRust).
 
+## Descărcare
+
+Programul gata compilat este în [ultima versiune](https://github.com/AgressiveRuiner/leveler/releases/latest): descărcați `leveler.exe` și porniți-l, pictograma apare în zona de notificare. Fișierul nu este semnat, deci SmartScreen va avertiza: alegeți „Mai multe informații”, apoi „Executare oricum”.
+
 ## Cum funcționează
 
 Leveler ascultă ieșirea prin WASAPI loopback, calculează LUFS (ponderare K, BS.1770) și modifică volumul dispozitivului. Sunetul nu trece prin program, așa că nu apare nicio întârziere.

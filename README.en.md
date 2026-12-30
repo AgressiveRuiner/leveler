@@ -4,6 +4,10 @@
 
 Keeps Windows 10/11 at an even loudness. A single Rust exe with no driver, no administrator rights and no third-party runtimes. Works on its own and with [WinRust](https://github.com/HuhDept/WinRust).
 
+## Download
+
+The ready program is in the [latest release](https://github.com/AgressiveRuiner/leveler/releases/latest): download `leveler.exe` and run it, its icon appears in the tray. The file is not signed, so SmartScreen will warn: choose “More info”, then “Run anyway”.
+
 ## How it works
 
 Leveler listens to the output through WASAPI loopback, measures LUFS (BS.1770 K-weighting) and moves the device volume. The sound itself does not pass through the program, so it adds no latency.
